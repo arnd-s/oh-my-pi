@@ -4,6 +4,7 @@ import { draftFor } from "../commit/selective/prelude-definition";
 import { isSettingsInitialized, settings } from "../config/settings";
 import commitRequestTemplate from "../prompts/commit-request.md" with { type: "text" };
 import { MAIN_AGENT_ID } from "../registry/agent-registry";
+import { cfgCommitEnabled } from "../tools/settings";
 import { usage } from "./helpers/parse";
 import { cfgCommitEnabled } from "../tools/settings";
 import type { SlashCommandSpec } from "./types";
