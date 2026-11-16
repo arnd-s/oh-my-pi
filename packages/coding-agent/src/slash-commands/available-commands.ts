@@ -5,9 +5,9 @@ import type { LoadedCustomCommand } from "../extensibility/custom-commands";
 import type { ExtensionRunner } from "../extensibility/extensions";
 import { getSkillSlashCommandName, type Skill } from "../extensibility/skills";
 import { type FileSlashCommand, loadSlashCommands } from "../extensibility/slash-commands";
-import { ACP_BUILTIN_RESERVED_NAMES, isAcpBuiltinShadowedName } from "./acp-builtins";
+import { getAcpBuiltinReservedNames, isAcpBuiltinShadowedName } from "./acp-builtins";
 import { compactInputHint } from "./builtin-lifecycle";
-import { BUILTIN_SLASH_COMMANDS_INTERNAL } from "./builtin-registry";
+import { getEnabledBuiltinSlashCommands } from "./builtin-registry";
 import type { SlashCommandHostFeature } from "./types";
 
 export type AvailableSlashCommandSource = "builtin" | "skill" | "extension" | "custom" | "mcp_prompt" | "file";
@@ -51,7 +51,7 @@ export async function buildAvailableSlashCommands(
 		commands.push(command);
 	};
 
-	for (const command of BUILTIN_SLASH_COMMANDS_INTERNAL) {
+	for (const command of getEnabledBuiltinSlashCommands()) {
 		if (!command.handle) continue;
 		if (command.hostFeature && !hostFeatures[command.hostFeature]) {
 			// Still dispatched as a builtin, so no other command may be listed under its names.
@@ -93,7 +93,7 @@ export async function buildAvailableSlashCommands(
 
 	const runner = session.extensionRunner;
 	if (runner) {
-		for (const command of runner.getRegisteredCommands(ACP_BUILTIN_RESERVED_NAMES)) {
+		for (const command of runner.getRegisteredCommands(getAcpBuiltinReservedNames())) {
 			if (isAcpBuiltinShadowedName(command.name)) continue;
 			appendCommand({
 				name: command.name,
