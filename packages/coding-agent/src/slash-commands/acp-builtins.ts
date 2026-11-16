@@ -1,4 +1,4 @@
-import { BUILTIN_SLASH_COMMANDS_INTERNAL, lookupBuiltinSlashCommand } from "./builtin-registry";
+import { getEnabledBuiltinSlashCommands, lookupBuiltinSlashCommand } from "./builtin-registry";
 import { parseSlashCommand } from "./helpers/parse";
 import type { AcpBuiltinSlashCommandResult, SlashCommandRuntime } from "./types";
 
@@ -10,9 +10,13 @@ export type { AcpBuiltinSlashCommandResult } from "./types";
  * dispatch time (e.g. `models` is an alias for `/model`, so an extension
  * registering `models` would appear in the palette but execute the builtin).
  */
-export const ACP_BUILTIN_RESERVED_NAMES: ReadonlySet<string> = new Set(
-	BUILTIN_SLASH_COMMANDS_INTERNAL.filter(c => c.handle !== undefined).flatMap(c => [c.name, ...(c.aliases ?? [])]),
-);
+export function getAcpBuiltinReservedNames(): ReadonlySet<string> {
+	return new Set(
+		getEnabledBuiltinSlashCommands()
+			.filter(c => c.handle !== undefined)
+			.flatMap(c => [c.name, ...(c.aliases ?? [])]),
+	);
+}
 
 /**
  * Whether an extension command named `name` would be captured by ACP builtin
@@ -23,9 +27,10 @@ export const ACP_BUILTIN_RESERVED_NAMES: ReadonlySet<string> = new Set(
  * advertised to ACP clients.
  */
 export function isAcpBuiltinShadowedName(name: string): boolean {
-	if (ACP_BUILTIN_RESERVED_NAMES.has(name)) return true;
+	const reserved = getAcpBuiltinReservedNames();
+	if (reserved.has(name)) return true;
 	const colon = name.indexOf(":");
-	return colon !== -1 && ACP_BUILTIN_RESERVED_NAMES.has(name.slice(0, colon));
+	return colon !== -1 && reserved.has(name.slice(0, colon));
 }
 
 /**
