@@ -123,6 +123,12 @@ type SlashCommandHandler<Runtime> =
 
 /** Unified slash-command spec consumed by both TUI and ACP dispatchers. */
 export interface SlashCommandSpec extends BuiltinSlashCommand {
+	/**
+	 * Availability predicate evaluated on every lookup. When it returns false the
+	 * command is not listed, not dispatched, and does not reserve its name or aliases
+	 * against extension, custom, or file commands. Omitted means always available.
+	 */
+	enabled?: () => boolean;
 	/** ACP-specific override for `description` in `available_commands_update`. */
 	acpDescription?: string;
 	/** ACP-specific override for the advertised input hint. */
