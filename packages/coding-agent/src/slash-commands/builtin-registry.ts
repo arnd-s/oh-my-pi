@@ -67,11 +67,18 @@ for (const command of BUILTIN_SLASH_COMMAND_REGISTRY) {
 	}
 }
 
-export const BUILTIN_SLASH_COMMAND_RESERVED_NAMES: ReadonlySet<string> = new Set(BUILTIN_SLASH_COMMAND_LOOKUP.keys());
+function isBuiltinEnabled(command: SlashCommandSpec): boolean {
+	return command.enabled?.() ?? true;
+}
+
+/** Names and aliases of currently available builtins; extension commands using them are shadowed at dispatch. */
+export function getBuiltinSlashCommandReservedNames(): ReadonlySet<string> {
+	return new Set(getEnabledBuiltinSlashCommands().flatMap(c => [c.name, ...(c.aliases ?? [])]));
+}
 
 /** Builtin command metadata used for slash-command autocomplete and help text. */
-export const BUILTIN_SLASH_COMMAND_DEFS: ReadonlyArray<BuiltinSlashCommand> = BUILTIN_SLASH_COMMAND_REGISTRY.map(
-	command => ({
+function toBuiltinSlashCommand(command: SlashCommandSpec): BuiltinSlashCommand {
+	return {
 		name: command.name,
 		aliases: command.aliases,
 		allowArgs: command.allowArgs === true,
@@ -85,8 +92,8 @@ export const BUILTIN_SLASH_COMMAND_DEFS: ReadonlyArray<BuiltinSlashCommand> = BU
 		subcommandOptional: command.subcommandOptional,
 		inlineHint: command.inlineHint,
 		getTuiAutocompleteDescription: command.getTuiAutocompleteDescription,
-	}),
-);
+	};
+}
 
 function materializeTuiBuiltinSlashCommand(
 	cmd: BuiltinSlashCommand,
@@ -127,9 +134,13 @@ function materializeTuiBuiltinSlashCommand(
 	return materialized;
 }
 
-/** Builtin slash commands with completion functions derived from their declarative definitions. */
-export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<TuiBuiltinSlashCommand> = BUILTIN_SLASH_COMMAND_DEFS.map(cmd =>
-	materializeTuiBuiltinSlashCommand(cmd),
+/**
+ * Materialized builtin slash commands with completion functions derived from
+ * declarative subcommand/hint definitions. Includes every builtin regardless of
+ * availability; use `buildTuiBuiltinSlashCommands` for the live, filtered list.
+ */
+export const BUILTIN_SLASH_COMMANDS: ReadonlyArray<TuiBuiltinSlashCommand> = BUILTIN_SLASH_COMMAND_REGISTRY.map(cmd =>
+	materializeTuiBuiltinSlashCommand(toBuiltinSlashCommand(cmd)),
 );
 
 /** Both the picker and dispatch draw from these exact, finite choices. */
@@ -143,28 +154,27 @@ export function buildTuiBuiltinSlashCommands(
 	runtime: TuiSlashCommandRuntime,
 	runInline?: (name: string, argument?: string) => void,
 ): ReadonlyArray<TuiBuiltinSlashCommand> {
-	return BUILTIN_SLASH_COMMAND_DEFS.map(cmd => {
-		const item = materializeTuiBuiltinSlashCommand(cmd, runtime);
-		const spec = BUILTIN_SLASH_COMMAND_LOOKUP.get(cmd.name)!;
+	return getEnabledBuiltinSlashCommands().map(spec => {
+		const item = materializeTuiBuiltinSlashCommand(toBuiltinSlashCommand(spec), runtime);
 		if (runInline && spec.inline) {
-			item.runInline = () => runInline(cmd.name);
+			item.runInline = () => runInline(spec.name);
 			const complete = inlineArgumentCompleter(spec, runtime);
 			if (complete) {
 				item.getInlineArgumentCompletions = prefix => {
 					const { ctx } = runtime;
-					if (ctx.collabGuest && !COLLAB_GUEST_ALLOWED_COMMANDS[cmd.name]) return null;
+					if (ctx.collabGuest && !COLLAB_GUEST_ALLOWED_COMMANDS[spec.name]) return null;
 					const choices = complete(prefix);
 					if (!choices) return null;
 					const focused = ctx.focusedAgentId && !ctx.approvalOwnsComposer;
 					const rows: AutocompleteItem[] = [];
 					for (const choice of choices) {
 						const argument = choice.value.trimEnd();
-						if (focused && !resolveSubagentCommand(cmd.name, argument)) continue;
+						if (focused && !resolveSubagentCommand(spec.name, argument)) continue;
 						rows.push({
 							value: argument,
 							label: choice.label,
 							description: choice.description,
-							inlineAction: { accept: "pick", run: () => runInline(cmd.name, argument) },
+							inlineAction: { accept: "pick", run: () => runInline(spec.name, argument) },
 						});
 					}
 					return rows.length ? rows : null;
@@ -180,7 +190,9 @@ export function buildTuiBuiltinSlashCommands(
  * one of `handle` / `handleTui`. The TUI dispatcher prefers `handleTui`; the
  * ACP dispatcher requires `handle` and skips TUI-only entries.
  */
-export const BUILTIN_SLASH_COMMANDS_INTERNAL: ReadonlyArray<SlashCommandSpec> = BUILTIN_SLASH_COMMAND_REGISTRY;
+export function getEnabledBuiltinSlashCommands(): ReadonlyArray<SlashCommandSpec> {
+	return BUILTIN_SLASH_COMMAND_REGISTRY.filter(isBuiltinEnabled);
+}
 
 /**
  * Execute a builtin slash command in the interactive TUI.
@@ -217,7 +229,7 @@ async function dispatchBuiltinSlashCommand(
 	runtime: BuiltinSlashCommandRuntime,
 	target: "main" | "focused",
 ): Promise<string | boolean> {
-	const command = BUILTIN_SLASH_COMMAND_LOOKUP.get(parsed.name);
+	const command = lookupBuiltinSlashCommand(parsed.name);
 	if (!command) return false;
 	if (parsed.args.length > 0 && !command.allowArgs) return false;
 	if (runtime.inline) {
@@ -312,7 +324,8 @@ function promptOrConsumed(result: SlashCommandResult | void): string | true {
 
 /** Look up a unified spec by name or alias. Used by the ACP dispatcher. */
 export function lookupBuiltinSlashCommand(name: string): SlashCommandSpec | undefined {
-	return BUILTIN_SLASH_COMMAND_LOOKUP.get(name);
+	const command = BUILTIN_SLASH_COMMAND_LOOKUP.get(name);
+	return command && isBuiltinEnabled(command) ? command : undefined;
 }
 
 export type { ParsedSlashCommand, SlashCommandResult, SlashCommandRuntime, SlashCommandSpec, TuiSlashCommandRuntime };
