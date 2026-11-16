@@ -132,6 +132,12 @@ export interface SlashCommandSpec extends BuiltinSlashCommand {
 	inline?: true;
 	/** Inline choices not supplied by `subcommands[].inline` (e.g. live reasoning levels). */
 	inlineArgumentCompleter?: (runtime: TuiSlashCommandRuntime) => (prefix: string) => AutocompleteItem[] | null;
+	/**
+	 * Availability predicate evaluated on every lookup. When it returns false the
+	 * command is not listed, not dispatched, and does not reserve its name or aliases
+	 * against extension, custom, or file commands. Omitted means always available.
+	 */
+	enabled?: () => boolean;
 	/** ACP-specific override for `description` in `available_commands_update`. */
 	acpDescription?: string;
 	/** ACP-specific override for the advertised input hint. */
