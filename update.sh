@@ -25,11 +25,12 @@ fi
 git fetch upstream
 
 if [ "$VER" == "auto" ]; then
-    VER=$( git tag --sort=v:refname | tail -n1 )
+    VER=$( git tag -l 'v*' --sort=v:refname | tail -n1 )
     #exit
 fi
 
-CUR=$( git describe --tags | cut -d- -f1 )
+#CUR=$( git describe --tags | cut -d- -f1 )
+CUR=$( git describe --tags --abbrev=0 --match="v*" )
 if [ "$CUR" == "$VER" ]; then
     echo
     echo $VER already installed
@@ -39,5 +40,6 @@ fi
 
 git rebase "$VER"
 bun run build:native
+git tag -f arnd-$VER
 git push --force-with-lease
 git push --tags
