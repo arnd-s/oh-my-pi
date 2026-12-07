@@ -41,5 +41,5 @@ fi
 git rebase "$VER"
 bun run build:native
 git tag -f arnd-$VER
-git push --force-with-lease
-git push --tags
+git push --force-with-lease origin
+git push --tags origin
