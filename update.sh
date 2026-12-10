@@ -30,11 +30,13 @@ build_native() {
     fi
 }
 
-OLD_HEAD=$( git rev-parse HEAD )
-git pull
-if [ "$( git rev-parse HEAD )" != "$OLD_HEAD" ]; then
-    build_native
-    exit
+if [ "$VER" == "auto" ]; then
+    OLD_HEAD=$( git rev-parse HEAD )
+    git pull
+    if [ "$( git rev-parse HEAD )" != "$OLD_HEAD" ]; then
+        build_native
+        exit
+    fi
 fi
 
 git fetch upstream
