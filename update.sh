@@ -30,14 +30,29 @@ build_native() {
     fi
 }
 
-if [ "$VER" == "auto" ]; then
-    OLD_HEAD=$( git rev-parse HEAD )
-    git pull origin
-    if [ "$( git rev-parse HEAD )" != "$OLD_HEAD" ]; then
-        build_native
+build() {
+    git rebase "$VER"
+    build_native
+    git tag -f arnd-$VER
+    git push --force-with-lease origin
+    git push --tags origin
+}
+
+case "$VER" in
+    auto)
+        OLD_HEAD=$( git rev-parse HEAD )
+        git pull origin
+        if [ "$( git rev-parse HEAD )" != "$OLD_HEAD" ]; then
+            build_native
+            exit
+        fi
+        ;;
+    rebuild)
+        VER=$( git describe --tags --abbrev=0 --match="v*" )
+        build
         exit
-    fi
-fi
+        ;;
+esac
 
 git fetch upstream
 
@@ -55,8 +70,4 @@ if [ "$CUR" == "$VER" ]; then
     exit
 fi
 
-git rebase "$VER"
-build_native
-git tag -f arnd-$VER
-git push --force-with-lease origin
-git push --tags origin
+build
