@@ -42,7 +42,7 @@ fi
 git fetch upstream
 
 if [ "$VER" == "auto" ]; then
-    VER=$( git tag -l 'v*' --sort=v:refname | tail -n1 )
+    VER=$( git tag -l 'v*' --sort=v:refname | grep -v -- -canary | tail -n1 )
     #exit
 fi
 
