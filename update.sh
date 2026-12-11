@@ -32,7 +32,7 @@ build_native() {
 
 if [ "$VER" == "auto" ]; then
     OLD_HEAD=$( git rev-parse HEAD )
-    git pull
+    git pull origin
     if [ "$( git rev-parse HEAD )" != "$OLD_HEAD" ]; then
         build_native
         exit
